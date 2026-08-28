@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Raw API caches are large and regenerable; keep processed output committed.
+data/raw/*
+!data/raw/.gitkeep

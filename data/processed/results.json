@@ -1,0 +1,86 @@
+{
+  "summary": {
+    "city": "Austin",
+    "state": "TX",
+    "season": "Summer 2024",
+    "station_name": "Austin-Bergstrom Intl",
+    "station_id": "USW00013904",
+    "threshold_f": 100,
+    "min_days": 45,
+    "station_days": 40,
+    "station_fired": false,
+    "sites_total": 5,
+    "sites_crossed": 4,
+    "avg_offset_f": 3.6,
+    "payout_usd": null,
+    "generated_at": "2026-08-28",
+    "data_note": "ILLUSTRATIVE PLACEHOLDER -- not yet real data. Run pipeline/run.py once FortyGuard access is confirmed (see pipeline/fetch_fortyguard.py)."
+  },
+  "sites": [
+    {
+      "addr": "4200 S Congress Ave",
+      "type": "Mixed-use tower",
+      "station": 40,
+      "site": 51,
+      "missed": 11,
+      "risk": 22,
+      "offset": 4.8,
+      "fix": 95,
+      "crossed": true,
+      "x": 0.42,
+      "y": 0.55
+    },
+    {
+      "addr": "1100 E 51st St",
+      "type": "Warehouse addition",
+      "station": 40,
+      "site": 49,
+      "missed": 9,
+      "risk": 18,
+      "offset": 3.9,
+      "fix": 96,
+      "crossed": true,
+      "x": 0.5,
+      "y": 0.38
+    },
+    {
+      "addr": "8600 N MoPac Expy",
+      "type": "Office shell",
+      "station": 40,
+      "site": 47,
+      "missed": 7,
+      "risk": 15,
+      "offset": 3.1,
+      "fix": 97,
+      "crossed": true,
+      "x": 0.35,
+      "y": 0.2
+    },
+    {
+      "addr": "2200 E Riverside Dr",
+      "type": "Multifamily new build",
+      "station": 40,
+      "site": 46,
+      "missed": 6,
+      "risk": 13,
+      "offset": 2.9,
+      "fix": 97,
+      "crossed": true,
+      "x": 0.55,
+      "y": 0.6
+    },
+    {
+      "addr": "3500 Manor Rd",
+      "type": "Structural remodel",
+      "station": 40,
+      "site": 43,
+      "missed": 3,
+      "risk": 7,
+      "offset": 1.8,
+      "fix": 98,
+      "crossed": false,
+      "x": 0.48,
+      "y": 0.45
+    }
+  ]
+}
