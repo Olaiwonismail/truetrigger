@@ -1,291 +1,509 @@
-<title>TrueTrigger</title>
+<!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrueTrigger — parametric heat trigger audit</title>
 <style>
   :root {
-    --bg: #0b0e14;
-    --panel: #131722;
-    --panel-2: #1a1f2e;
-    --border: #262c3d;
-    --text: #e8ecf4;
-    --muted: #8b93a7;
-    --accent: #ff6b4a;
-    --safe: #3ecf8e;
-    --risk: #ff6b4a;
-    --risk-dim: rgba(255, 107, 74, 0.18);
+    color-scheme: light;
+    --plane:        #f9f9f7;
+    --surface:      #fcfcfb;
+    --ink:          #0b0b0b;
+    --ink-2:        #52514e;
+    --muted:        #898781;
+    --grid:         #e1e0d9;
+    --axis:         #c3c2b7;
+    --hairline:     rgba(11, 11, 11, 0.10);
+    --site:         #2a78d6;
+    --station:      #eb6834;
+    --site-wash:    rgba(42, 120, 214, 0.10);
+    --warn:         #fab219;
+    --warn-ink:     #6b4a00;
+    --warn-bg:      rgba(250, 178, 25, 0.14);
+    --shadow:       0 1px 2px rgba(11,11,11,0.04), 0 8px 24px rgba(11,11,11,0.05);
   }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --plane:      #0d0d0d;
+      --surface:    #1a1a19;
+      --ink:        #ffffff;
+      --ink-2:      #c3c2b7;
+      --muted:      #898781;
+      --grid:       #2c2c2a;
+      --axis:       #383835;
+      --hairline:   rgba(255, 255, 255, 0.10);
+      --site:       #3987e5;
+      --station:    #d95926;
+      --site-wash:  rgba(57, 135, 229, 0.14);
+      --warn-ink:   #fab219;
+      --warn-bg:    rgba(250, 178, 25, 0.12);
+      --shadow:     none;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --plane:      #0d0d0d;
+    --surface:    #1a1a19;
+    --ink:        #ffffff;
+    --ink-2:      #c3c2b7;
+    --muted:      #898781;
+    --grid:       #2c2c2a;
+    --axis:       #383835;
+    --hairline:   rgba(255, 255, 255, 0.10);
+    --site:       #3987e5;
+    --station:    #d95926;
+    --site-wash:  rgba(57, 135, 229, 0.14);
+    --warn-ink:   #fab219;
+    --warn-bg:    rgba(250, 178, 25, 0.12);
+    --shadow:     none;
+  }
+
   * { box-sizing: border-box; }
+  html, body { overflow-x: hidden; }
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Arial, sans-serif;
-  }
-  header {
-    padding: 28px clamp(16px, 4vw, 48px) 8px;
-  }
-  header .kicker {
-    color: var(--muted);
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-bottom: 6px;
-  }
-  header h1 {
-    margin: 0 0 6px;
-    font-size: clamp(22px, 3.5vw, 32px);
-  }
-  header p {
-    color: var(--muted);
-    max-width: 60ch;
+    background: var(--plane);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     line-height: 1.5;
-    margin: 0;
+    -webkit-font-smoothing: antialiased;
   }
-  .note {
-    margin-top: 10px;
-    display: inline-block;
-    font-size: 12px;
-    color: var(--accent);
-    background: var(--risk-dim);
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-    padding: 4px 10px;
+  .wrap { max-width: 1180px; margin: 0 auto; padding: clamp(20px, 4vw, 44px) clamp(16px, 4vw, 40px) 64px; }
+
+  /* ---------- header ---------- */
+  .kicker {
+    font-size: 12px; letter-spacing: 0.10em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin-bottom: 10px;
   }
-  main {
-    padding: 16px clamp(16px, 4vw, 48px) 48px;
-    display: grid;
-    gap: 20px;
+  h1 { font-size: clamp(26px, 4.2vw, 40px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.02em; font-weight: 650; }
+  .standfirst { font-size: clamp(15px, 1.6vw, 17px); color: var(--ink-2); max-width: 68ch; margin: 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 18px; font-size: 13px; color: var(--muted); }
+  .meta b { color: var(--ink-2); font-weight: 550; }
+  /* [hidden] loses to a class rule that sets display, so restate it — without
+     this the empty placeholder banner renders as a bare amber bar on real data. */
+  .flag[hidden] { display: none; }
+  .flag {
+    margin-top: 18px; display: flex; gap: 9px; align-items: flex-start;
+    background: var(--warn-bg); color: var(--warn-ink);
+    border-radius: 10px; padding: 10px 14px; font-size: 13.5px; max-width: 76ch;
   }
-  .verdict {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 14px;
+  .flag svg { flex: none; margin-top: 2px; }
+
+  /* ---------- hero + kpis ---------- */
+  .lead { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 18px; margin: 30px 0 20px; }
+  @media (max-width: 900px) { .lead { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: 14px; padding: 20px 22px; box-shadow: var(--shadow);
   }
-  .stat {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 18px;
+  .hero .label, .tile .label {
+    font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin-bottom: 10px;
   }
-  .stat .label {
-    color: var(--muted);
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 8px;
+  .hero .figure { font-size: clamp(52px, 8vw, 76px); font-weight: 660; line-height: 1; letter-spacing: -0.035em; color: var(--site); }
+  .hero .sub { margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px; }
+  .tile { background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); }
+  .tile .value { font-size: 30px; font-weight: 620; letter-spacing: -0.02em; line-height: 1.1; }
+  .tile .foot { margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+
+  /* ---------- panels ---------- */
+  .panel { background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px; padding: 22px 24px 18px; box-shadow: var(--shadow); margin-bottom: 20px; }
+  .panel h2 { font-size: 16px; margin: 0 0 4px; font-weight: 620; letter-spacing: -0.01em; }
+  .panel .desc { font-size: 13.5px; color: var(--ink-2); margin: 0 0 16px; max-width: 74ch; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .cols .panel { margin-bottom: 0; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .key { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .key.sq { border-radius: 2px; }
+
+  figure { margin: 0; }
+  .scroll { overflow-x: auto; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .tick { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .rowlab { font-size: 11.5px; fill: var(--ink-2); }
+  .vlab { font-size: 12px; fill: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .anno { font-size: 11.5px; fill: var(--muted); }
+  .axtitle { font-size: 11.5px; fill: var(--muted); }
+  .hit { fill: transparent; cursor: pointer; outline: none; }
+  .hit:focus-visible + .mark, .hit:focus-visible ~ .mark { stroke: var(--ink); stroke-width: 2.5; }
+
+  /* ---------- table ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 720px; }
+  caption { text-align: left; font-size: 13.5px; color: var(--ink-2); margin-bottom: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--grid); }
+  thead th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--axis); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:last-child td { border-bottom: none; }
+  .addr { font-weight: 550; }
+  .type { color: var(--muted); font-size: 12px; }
+
+  /* ---------- tooltip ---------- */
+  #tip {
+    position: fixed; z-index: 50; pointer-events: none; opacity: 0;
+    transition: opacity .12s ease; background: var(--surface);
+    border: 1px solid var(--hairline); border-radius: 9px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.16); padding: 9px 12px;
+    font-size: 12.5px; color: var(--ink); max-width: 260px;
   }
-  .stat .value {
-    font-size: 26px;
-    font-weight: 600;
-  }
-  .stat .value.bad { color: var(--risk); }
-  .stat .value.good { color: var(--safe); }
-  .grid-2 {
-    display: grid;
-    grid-template-columns: 1.1fr 0.9fr;
-    gap: 20px;
-  }
-  @media (max-width: 860px) {
-    .grid-2 { grid-template-columns: 1fr; }
-  }
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 18px 20px;
-  }
-  .panel h2 {
-    margin: 0 0 14px;
-    font-size: 15px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 14px;
-  }
-  th, td {
-    text-align: left;
-    padding: 9px 8px;
-    border-bottom: 1px solid var(--border);
-  }
-  th {
-    color: var(--muted);
-    font-weight: 500;
-    font-size: 12px;
-    text-transform: uppercase;
-  }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .pill {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .pill.crossed { background: var(--risk-dim); color: var(--risk); }
-  .pill.clear { background: rgba(62, 207, 142, 0.15); color: var(--safe); }
-  .map {
-    position: relative;
-    aspect-ratio: 1 / 1;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-  }
-  .map .dot {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    border: 2px solid var(--bg);
-    cursor: default;
-  }
-  .map .dot.crossed { background: var(--risk); }
-  .map .dot.clear { background: var(--safe); }
-  .map .station {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 10px;
-    height: 10px;
-    background: var(--text);
-    border-radius: 2px;
-  }
-  .legend {
-    display: flex;
-    gap: 16px;
-    margin-top: 10px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-  footer {
-    padding: 0 clamp(16px, 4vw, 48px) 40px;
-    color: var(--muted);
-    font-size: 12px;
-  }
+  #tip .t { font-weight: 620; margin-bottom: 4px; }
+  #tip .r { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 34px; padding-top: 20px; border-top: 1px solid var(--grid); font-size: 12.5px; color: var(--muted); }
+  footer p { margin: 0 0 6px; max-width: 84ch; }
+  .err { color: var(--station); font-weight: 600; }
 </style>
-<header>
-  <div class="kicker">TrueTrigger</div>
-  <h1 id="headline">Loading…</h1>
-  <p id="subhead"></p>
-  <span class="note" id="data-note" style="display:none"></span>
-</header>
-<main>
-  <section class="verdict" id="stats"></section>
-  <section class="grid-2">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">TrueTrigger</div>
+    <h1 id="headline">Loading…</h1>
+    <p class="standfirst" id="standfirst"></p>
+    <div class="meta" id="meta"></div>
+    <div class="flag" id="flag" hidden></div>
+  </header>
+
+  <section class="lead">
+    <div class="card hero">
+      <div class="label" id="hero-label">Over-reporting factor</div>
+      <div class="figure" id="hero-figure">—</div>
+      <div class="sub" id="hero-sub"></div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Qualifying days: reference station vs. each job site</h2>
+    <p class="desc" id="dumbbell-desc"></p>
+    <figure class="scroll"><svg id="dumbbell" role="img" aria-label="Qualifying days per site compared with the reference station"></svg></figure>
+    <div class="legend">
+      <span><i class="key" style="background:var(--station)"></i>Reference station</span>
+      <span><i class="key" style="background:var(--site)"></i>Job site</span>
+      <span><i class="key sq" style="background:var(--axis)"></i>Policy threshold</span>
+    </div>
+  </section>
+
+  <section class="cols">
     <div class="panel">
-      <h2>Per-site basis risk</h2>
+      <h2>Temperature gap vs. day gap</h2>
+      <p class="desc">Mean temperature differences sit near zero while qualifying-day counts diverge sharply — the spread is vertical, not horizontal. The gap is threshold sensitivity, not heat.</p>
+      <figure><svg id="scatter" role="img" aria-label="Mean temperature offset against qualifying-day gap"></svg></figure>
+    </div>
+    <div class="panel">
+      <h2>Where the sites sit</h2>
+      <p class="desc" id="map-desc"></p>
+      <figure><svg id="map" role="img" aria-label="Relative positions of job sites and the reference station"></svg></figure>
+      <div class="legend">
+        <span><i class="key" style="background:var(--site)"></i>Job site</span>
+        <span><i class="key sq" style="background:var(--station)"></i>Reference station</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Full results</h2>
+    <div class="scroll">
       <table>
+        <caption id="tcap"></caption>
         <thead>
           <tr>
             <th>Site</th>
             <th class="num">Station days</th>
             <th class="num">Site days</th>
-            <th class="num">Day gap</th>
+            <th class="num">Gap</th>
             <th class="num">Station error</th>
             <th class="num">Mean offset</th>
-            <th class="num">Corrected T</th>
-            <th></th>
+            <th class="num">Corrected trigger</th>
+            <th class="num">Days covered</th>
           </tr>
         </thead>
-        <tbody id="site-rows"></tbody>
+        <tbody id="rows"></tbody>
       </table>
     </div>
-    <div class="panel">
-      <h2>Sites vs. station (map position)</h2>
-      <div class="map" id="map"></div>
-      <div class="legend">
-        <span><i class="swatch" style="background:var(--risk)"></i>Crossed trigger</span>
-        <span><i class="swatch" style="background:var(--safe)"></i>Below trigger</span>
-        <span><i class="swatch" style="background:var(--text);border-radius:2px"></i>Reference station</span>
-      </div>
-    </div>
   </section>
-</main>
-<footer id="footer"></footer>
+
+  <footer id="footer"></footer>
+</div>
+<div id="tip" role="status" aria-live="polite"></div>
 
 <script>
-  async function main() {
-    const res = await fetch('results.json');
-    const { summary, sites } = await res.json();
+const SVGNS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const signed = (n, unit = '') => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}${unit}`;
+/* Temperatures always carry one decimal, so a true 0.0 reads as a measured
+   value beside −1.5 rather than as a different kind of number. */
+const signedF = (n, dp = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(dp)}°F`;
+const short = (s, n = 24) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 
-    // Offsets can legitimately come out negative — a site a few miles from the
-    // airport is not guaranteed to be the hotter one. Never hardcode the sign.
-    const signed = (n) => `${n > 0 ? '+' : ''}${n}°F`;
+/* Tooltip: enhances, never gates — every value here is also in the table. */
+const tip = document.getElementById('tip');
+function showTip(evt, title, rows) {
+  tip.innerHTML = `<div class="t">${title}</div>` + rows.map(r => `<div class="r">${r}</div>`).join('');
+  tip.style.opacity = '1';
+  const b = tip.getBoundingClientRect();
+  const x = (evt.clientX ?? 0) + 14, y = (evt.clientY ?? 0) + 14;
+  tip.style.left = Math.min(x, innerWidth - b.width - 10) + 'px';
+  tip.style.top = Math.min(y, innerHeight - b.height - 10) + 'px';
+}
+const hideTip = () => { tip.style.opacity = '0'; };
 
-    document.getElementById('headline').textContent =
-      `${summary.city}, ${summary.state} — ${summary.season}: ` +
-      (summary.station_fired ? 'the station triggered a payout' : 'the station said no payout');
-    document.getElementById('subhead').textContent =
-      `Policy pays if ${summary.min_days}+ days hit ${summary.threshold_f}°F. ` +
-      `${summary.station_name} recorded ${summary.station_days} days — ` +
-      `${summary.station_fired ? 'the trigger fired.' : 'the trigger never fired.'} ` +
-      `Against real job sites the station over-reports qualifying days at ` +
-      `${summary.sites_station_over} of ${summary.sites_total} and under-reports at ` +
-      `${summary.sites_station_under}.`;
+/* A generous transparent hit target in front of every small mark: an 8px dot
+   is far too small to land on, so the target is sized independently (~24px)
+   and carries keyboard focus as well as hover. */
+function hitTarget(parent, cx, cy, title, rows, r = 15) {
+  const h = el('circle', { cx, cy, r, class: 'hit', tabindex: '0', role: 'img', 'aria-label': `${title}. ${rows.join('. ')}` });
+  const at = e => {
+    const box = h.getBoundingClientRect();
+    showTip(e.clientX ? e : { clientX: box.left + box.width / 2, clientY: box.top }, title, rows);
+  };
+  h.addEventListener('mouseenter', at); h.addEventListener('mousemove', at);
+  h.addEventListener('mouseleave', hideTip);
+  h.addEventListener('focus', at); h.addEventListener('blur', hideTip);
+  parent.appendChild(h);
+}
 
-    // The badge is styled as a warning, so it is for the placeholder case
-    // only — with real data the sources belong in the footer, not in a
-    // caution pill under the headline.
-    if (summary.placeholder) {
-      const note = document.getElementById('data-note');
-      note.textContent = summary.data_note;
-      note.style.display = 'inline-block';
+/* ---------------- dumbbell: station vs site, one row per site --------------- */
+function drawDumbbell(svg, sites, summary) {
+  const W = 760, rowH = 42, mT = 34, mB = 46, mL = 214, mR = 54;
+  const H = mT + sites.length * rowH + mB;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.minWidth = '620px';
+  svg.replaceChildren();
+
+  const maxDay = Math.max(summary.min_days, ...sites.map(s => Math.max(s.station, s.site)));
+  const xMax = Math.ceil((maxDay + 2) / 2) * 2;
+  const x = v => mL + (v / xMax) * (W - mL - mR);
+  const rowY = i => mT + i * rowH + rowH / 2;
+
+  // gridlines: solid hairlines, one step off surface, recessive
+  for (let t = 0; t <= xMax; t += 2) {
+    svg.appendChild(el('line', { x1: x(t), y1: mT - 8, x2: x(t), y2: H - mB + 6, stroke: 'var(--grid)', 'stroke-width': 1 }));
+    const tk = el('text', { x: x(t), y: H - mB + 22, class: 'tick', 'text-anchor': 'middle' });
+    tk.textContent = t; svg.appendChild(tk);
+  }
+  const axt = el('text', { x: (mL + W - mR) / 2, y: H - 8, class: 'axtitle', 'text-anchor': 'middle' });
+  axt.textContent = `Days at or above ${summary.threshold_f}°F, across ${summary.season}`;
+  svg.appendChild(axt);
+
+  // policy threshold marker — the line nothing reaches
+  const tx = x(summary.min_days);
+  svg.appendChild(el('line', { x1: tx, y1: mT - 12, x2: tx, y2: H - mB + 6, stroke: 'var(--axis)', 'stroke-width': 1 }));
+  const th = el('text', { x: tx, y: mT - 18, class: 'anno', 'text-anchor': 'end' });
+  th.textContent = `${summary.min_days}-day policy threshold →`;
+  svg.appendChild(th);
+
+  sites.forEach((s, i) => {
+    const y = rowY(i);
+    const lab = el('text', { x: mL - 16, y: y + 4, class: 'rowlab', 'text-anchor': 'end' });
+    lab.textContent = short(s.addr);
+    lab.appendChild(el('title')).textContent = s.addr;
+    svg.appendChild(lab);
+
+    // connector carries the gap; 2px, recessive, drawn under both ends
+    svg.appendChild(el('line', {
+      x1: x(s.site), y1: y, x2: x(s.station), y2: y,
+      stroke: 'var(--grid)', 'stroke-width': 2, 'stroke-linecap': 'round'
+    }));
+
+    // 2px surface ring keeps the ends legible where they crowd each other
+    for (const [v, fill] of [[s.station, 'var(--station)'], [s.site, 'var(--site)']]) {
+      svg.appendChild(el('circle', { cx: x(v), cy: y, r: 5.5, fill, stroke: 'var(--surface)', 'stroke-width': 2, class: 'mark' }));
     }
 
-    const stats = document.getElementById('stats');
-    const statDefs = [
-      ['Station verdict', summary.station_fired ? 'Fired' : 'No payout', summary.station_fired ? 'good' : 'bad'],
-      ['Station days ≥ ' + summary.threshold_f + '°F', summary.station_days, ''],
-      ['Station over-reports at', `${summary.sites_station_over} / ${summary.sites_total} sites`, summary.sites_station_over > 0 ? 'bad' : ''],
-      // Deliberately shown next to the day-count gap: the mean difference is
-      // near zero while the day counts diverge sharply. That contrast is the
-      // finding — a trigger sitting on the steep part of the distribution
-      // turns a fraction of a degree into a large difference in payout days.
-      ['Avg. mean offset', signed(summary.avg_offset_f), ''],
+    // Direct-label the varying end on every row; label the station column once
+    // (it is the same value on each row, so repeating it is noise) and place it
+    // beside the mark rather than above the plot, where it collided with the
+    // threshold annotation.
+    const vl = el('text', { x: x(s.site) - 12, y: y + 4, class: 'vlab', 'text-anchor': 'end' });
+    vl.textContent = s.site;
+    svg.appendChild(vl);
+    if (i === 0) {
+      const stl = el('text', { x: x(s.station) + 13, y: y + 4, class: 'anno', 'text-anchor': 'start' });
+      stl.textContent = `${s.station} station`;
+      svg.appendChild(stl);
+    }
+
+    const rows = [
+      `Station: ${s.station} days`,
+      `This site: ${s.site} days`,
+      `Gap: ${signed(s.gap)} days`,
+      `Mean offset: ${signedF(s.offset)}`,
+      `Corrected trigger: ${s.fix}°F`
     ];
-    stats.innerHTML = statDefs.map(([label, value, cls]) => `
-      <div class="stat">
-        <div class="label">${label}</div>
-        <div class="value ${cls}">${value}</div>
-      </div>
-    `).join('');
+    hitTarget(svg, x(s.site), y, s.addr, rows);
+    hitTarget(svg, x(s.station), y, `${s.addr} — reference station`, rows);
+  });
+}
 
-    const rows = document.getElementById('site-rows');
-    rows.innerHTML = sites.map(s => `
-      <tr>
-        <td>${s.addr}<br><span style="color:var(--muted);font-size:12px">${s.type}</span></td>
-        <td class="num">${s.station}</td>
-        <td class="num">${s.site}</td>
-        <td class="num">${s.gap > 0 ? '+' : ''}${s.gap}</td>
-        <td class="num">${s.risk === null ? '—' : `${s.risk > 0 ? '+' : ''}${s.risk}%`}</td>
-        <td class="num">${signed(s.offset)}</td>
-        <td class="num">${s.fix}°F</td>
-        <td><span class="pill ${s.crossed ? 'crossed' : 'clear'}">${s.crossed ? 'Crossed' : 'Below'}</span></td>
-      </tr>
-    `).join('');
+/* ------------- scatter: mean offset (x) against day gap (y) ---------------- */
+function drawScatter(svg, sites) {
+  const W = 480, H = 330, mT = 26, mB = 52, mL = 56, mR = 26;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.replaceChildren();
 
-    const map = document.getElementById('map');
-    map.innerHTML = '<div class="station" title="' + summary.station_name + '"></div>' + sites.map(s => `
-      <div class="dot ${s.crossed ? 'crossed' : 'clear'}"
-           style="left:${s.x * 100}%; top:${s.y * 100}%"
-           title="${s.addr}: ${s.site} days, ${signed(s.offset)} offset"></div>
-    `).join('');
+  const offs = sites.map(s => s.offset), gaps = sites.map(s => s.gap);
+  const xLo = Math.min(-0.5, Math.floor(Math.min(...offs) * 2) / 2), xHi = Math.max(0.5, Math.ceil(Math.max(...offs) * 2) / 2);
+  const yLo = Math.min(...gaps) - 1, yHi = Math.max(0, Math.max(...gaps));
+  const x = v => mL + ((v - xLo) / (xHi - xLo)) * (W - mL - mR);
+  const y = v => mT + (1 - (v - yLo) / (yHi - yLo)) * (H - mT - mB);
 
-    document.getElementById('footer').textContent =
-      `Generated ${summary.generated_at} · ` +
-      (summary.placeholder ? 'placeholder data' : `sources: ${summary.data_note}`);
+  for (let t = Math.ceil(yLo); t <= yHi; t++) {
+    svg.appendChild(el('line', { x1: mL, y1: y(t), x2: W - mR, y2: y(t), stroke: 'var(--grid)', 'stroke-width': 1 }));
+    const tk = el('text', { x: mL - 10, y: y(t) + 4, class: 'tick', 'text-anchor': 'end' });
+    tk.textContent = signed(t); svg.appendChild(tk);
+  }
+  for (let t = xLo; t <= xHi + 1e-9; t += 0.5) {
+    const tk = el('text', { x: x(t), y: H - mB + 20, class: 'tick', 'text-anchor': 'middle' });
+    tk.textContent = `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t).toFixed(1)}`; svg.appendChild(tk);
   }
 
-  main().catch(err => {
-    document.getElementById('headline').textContent = 'Failed to load results.json';
-    console.error(err);
+  // "no temperature difference" reference — the line the points hug
+  svg.appendChild(el('line', { x1: x(0), y1: mT - 6, x2: x(0), y2: H - mB, stroke: 'var(--axis)', 'stroke-width': 1 }));
+  const zl = el('text', { x: x(0) - 8, y: mT + 4, class: 'anno', 'text-anchor': 'end' });
+  zl.textContent = 'same as station';
+  svg.appendChild(zl);
+
+  const xt = el('text', { x: (mL + W - mR) / 2, y: H - 12, class: 'axtitle', 'text-anchor': 'middle' });
+  xt.textContent = 'Mean temperature offset (°F)'; svg.appendChild(xt);
+  const yt = el('text', { x: 14, y: (mT + H - mB) / 2, class: 'axtitle', 'text-anchor': 'middle', transform: `rotate(-90 14 ${(mT + H - mB) / 2})` });
+  yt.textContent = 'Qualifying-day gap'; svg.appendChild(yt);
+
+  sites.forEach(s => {
+    svg.appendChild(el('circle', { cx: x(s.offset), cy: y(s.gap), r: 5.5, fill: 'var(--site)', stroke: 'var(--surface)', 'stroke-width': 2, class: 'mark' }));
+    hitTarget(svg, x(s.offset), y(s.gap), s.addr, [
+      `Mean offset: ${signedF(s.offset)}`,
+      `Day gap: ${signed(s.gap)} days`,
+      `Corrected trigger: ${s.fix}°F`
+    ]);
   });
+}
+
+/* --------------------------- relative site map ----------------------------- */
+function drawMap(svg, sites, summary) {
+  const S = 340, pad = 26;
+  svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+  svg.replaceChildren();
+  const px = u => pad + u * (S - pad * 2), py = u => pad + u * (S - pad * 2);
+
+  svg.appendChild(el('rect', { x: pad, y: pad, width: S - pad * 2, height: S - pad * 2, fill: 'none', stroke: 'var(--grid)', 'stroke-width': 1, rx: 6 }));
+  for (let i = 1; i < 4; i++) {
+    svg.appendChild(el('line', { x1: pad + i * (S - pad * 2) / 4, y1: pad, x2: pad + i * (S - pad * 2) / 4, y2: S - pad, stroke: 'var(--grid)', 'stroke-width': 1 }));
+    svg.appendChild(el('line', { x1: pad, y1: pad + i * (S - pad * 2) / 4, x2: S - pad, y2: pad + i * (S - pad * 2) / 4, stroke: 'var(--grid)', 'stroke-width': 1 }));
+  }
+  for (const [t, x, y, anchor] of [['N', S / 2, pad - 8, 'middle'], ['S', S / 2, S - pad + 18, 'middle'], ['W', pad - 10, S / 2, 'end'], ['E', S - pad + 10, S / 2, 'start']]) {
+    const n = el('text', { x, y, class: 'anno', 'text-anchor': anchor }); n.textContent = t; svg.appendChild(n);
+  }
+
+  const st = el('rect', { x: px(0.5) - 6, y: py(0.5) - 6, width: 12, height: 12, rx: 2, fill: 'var(--station)', stroke: 'var(--surface)', 'stroke-width': 2, class: 'mark' });
+  svg.appendChild(st);
+  hitTarget(svg, px(0.5), py(0.5), summary.station_name, [`Reference station`, `${summary.station_days} qualifying days`]);
+
+  sites.forEach(s => {
+    svg.appendChild(el('circle', { cx: px(s.x), cy: py(s.y), r: 5.5, fill: 'var(--site)', stroke: 'var(--surface)', 'stroke-width': 2, class: 'mark' }));
+    hitTarget(svg, px(s.x), py(s.y), s.addr, [`${s.site} qualifying days`, `Gap: ${signed(s.gap)} days`, `Mean offset: ${signedF(s.offset)}`]);
+  });
+}
+
+/* -------------------------------- render ---------------------------------- */
+function median(a) { const s = [...a].sort((p, q) => p - q); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+
+async function main() {
+  const res = await fetch('results.json');
+  if (!res.ok) throw new Error(`results.json ${res.status}`);
+  const { summary, sites } = await res.json();
+
+  // Sort by the varying quantity so the chart reads as a ranking, but never
+  // recolor by rank — both series keep their hue regardless of row order.
+  const ordered = [...sites].sort((a, b) => a.site - b.site);
+  const ratios = sites.filter(s => s.site > 0).map(s => s.station / s.site);
+  const medRatio = ratios.length ? median(ratios) : null;
+  const over = summary.sites_station_over, under = summary.sites_station_under;
+
+  document.getElementById('headline').textContent =
+    `The trigger station is not measuring the sites it insures`;
+  document.getElementById('standfirst').textContent =
+    `A parametric heat policy pays when ${summary.station_name} records ${summary.min_days} or more days at ` +
+    `${summary.threshold_f}°F. Across ${summary.season} the station crossed that threshold on ` +
+    `${summary.station_days} days. Every one of the ${summary.sites_total} active construction sites measured ` +
+    `at street level crossed it less often — while sitting at essentially the same temperature.`;
+
+  document.getElementById('meta').innerHTML = [
+    `<span><b>${summary.city}, ${summary.state}</b></span>`,
+    `<span>${summary.season}</span>`,
+    `<span>Station <b>${summary.station_id}</b></span>`,
+    `<span><b>${summary.sites_total}</b> sites · <b>${sites.reduce((n, s) => n + s.days_covered, 0).toLocaleString()}</b> site-days</span>`
+  ].join('');
+
+  if (summary.placeholder) {
+    const f = document.getElementById('flag');
+    f.hidden = false;
+    f.innerHTML = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 15 14H1L8 1.5Zm0 4.2a.8.8 0 0 0-.8.85l.2 3.1a.6.6 0 0 0 1.2 0l.2-3.1A.8.8 0 0 0 8 5.7Zm0 5.3a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>
+      <div><b>Placeholder data.</b> ${summary.data_note}</div>`;
+  }
+
+  document.getElementById('hero-figure').textContent = medRatio ? `${medRatio.toFixed(1)}×` : '—';
+  document.getElementById('hero-sub').innerHTML =
+    `The station trips the ${summary.threshold_f}°F trigger <b>${medRatio ? medRatio.toFixed(1) : '—'}×</b> as often as the median job site ` +
+    `(range ${Math.min(...ratios).toFixed(1)}–${Math.max(...ratios).toFixed(1)}×). This is a difference in trigger frequency, not in temperature.`;
+
+  const fixes = sites.map(s => s.fix);
+  const tiles = [
+    ['Station qualifying days', summary.station_days, `vs ${Math.min(...sites.map(s => s.site))}–${Math.max(...sites.map(s => s.site))} across the sites`],
+    ['Direction of error', `${over} of ${summary.sites_total}`, over && !under ? 'station over-reports at every site' : `${over} over, ${under} under`],
+    ['Mean temperature offset', signedF(summary.avg_offset_f), 'averaged across all sites — near zero'],
+    ['Corrected trigger', `${median(fixes)}°F`, `count-matched; range ${Math.min(...fixes)}–${Math.max(...fixes)}°F`]
+  ];
+  document.getElementById('tiles').innerHTML = tiles.map(([l, v, f]) =>
+    `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="foot">${f}</div></div>`).join('');
+
+  document.getElementById('dumbbell-desc').textContent =
+    `Each row is one active construction site. The orange end is what the reference station recorded; the blue end is ` +
+    `what the site itself experienced at 60 m resolution. The distance between them is the basis risk the policy carries.`;
+  document.getElementById('map-desc').textContent =
+    `Positions relative to ${summary.station_name} at centre. Sites furthest from the urban core show the largest gaps.`;
+  document.getElementById('tcap').textContent =
+    `All ${summary.sites_total} sites, ${summary.season}. Gap is site days minus station days; a negative gap means the station reported more qualifying days than the site experienced.`;
+
+  drawDumbbell(document.getElementById('dumbbell'), ordered, summary);
+  drawScatter(document.getElementById('scatter'), sites);
+  drawMap(document.getElementById('map'), sites, summary);
+
+  document.getElementById('rows').innerHTML = ordered.map(s => `
+    <tr>
+      <td><div class="addr">${s.addr}</div><div class="type">${s.type}</div></td>
+      <td class="num">${s.station}</td>
+      <td class="num">${s.site}</td>
+      <td class="num">${signed(s.gap)}</td>
+      <td class="num">${s.risk === null ? '—' : signed(s.risk, '%')}</td>
+      <td class="num">${signedF(s.offset)}</td>
+      <td class="num">${s.fix}°F</td>
+      <td class="num">${s.days_covered}</td>
+    </tr>`).join('');
+
+  document.getElementById('footer').innerHTML =
+    `<p><b>Method.</b> Site temperatures are daily maxima from the FortyGuard Heatmap API at 60 m resolution. Station ` +
+    `records are NOAA GHCN-Daily for ${summary.station_name} (${summary.station_id}). Sites are active construction ` +
+    `permits from the City of Austin. Station and site counts are taken over the same days for every row. The corrected ` +
+    `trigger is count-matched — the lowest integer threshold at which the station stops over-reporting relative to the ` +
+    `site — not derived from the mean offset, which is near zero and would understate the correction.</p>` +
+    `<p><b>Scope.</b> All sites fall in the eastern portion of the Austin metro; the western hill country is not represented. ` +
+    `With ${summary.station_days} station days below the ${summary.min_days}-day threshold, no payout is triggered anywhere in this ` +
+    `dataset — this is a calibration finding, not a denied claim.</p>` +
+    `<p>Generated ${summary.generated_at} · ${summary.data_note}</p>`;
+}
+
+main().catch(err => {
+  document.getElementById('headline').innerHTML = '<span class="err">Could not load results.json</span>';
+  document.getElementById('standfirst').textContent = String(err);
+  console.error(err);
+});
 </script>
+</body>
+</html>
