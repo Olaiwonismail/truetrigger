@@ -248,5 +248,3 @@ caution badge only when it is true. Anything `score.py` writes sets it false.
 - [ ] Public GitHub repo, `fortyguard` added as collaborator
 - [ ] Deployed to Vercel/Render
 - [ ] 90-second walkthrough rehearsed
-#   t r u e t r i g g e r  
- 
