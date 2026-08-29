@@ -188,9 +188,9 @@
             <th>Site</th>
             <th class="num">Station days</th>
             <th class="num">Site days</th>
-            <th class="num">Missed</th>
-            <th class="num">Risk</th>
-            <th class="num">Offset</th>
+            <th class="num">Day gap</th>
+            <th class="num">Station error</th>
+            <th class="num">Mean offset</th>
             <th class="num">Corrected T</th>
             <th></th>
           </tr>
@@ -216,15 +216,25 @@
     const res = await fetch('results.json');
     const { summary, sites } = await res.json();
 
+    // Offsets can legitimately come out negative — a site a few miles from the
+    // airport is not guaranteed to be the hotter one. Never hardcode the sign.
+    const signed = (n) => `${n > 0 ? '+' : ''}${n}°F`;
+
     document.getElementById('headline').textContent =
-      `${summary.city}, ${summary.state} — ${summary.season}: the station said no payout`;
+      `${summary.city}, ${summary.state} — ${summary.season}: ` +
+      (summary.station_fired ? 'the station triggered a payout' : 'the station said no payout');
     document.getElementById('subhead').textContent =
       `Policy pays if ${summary.min_days}+ days hit ${summary.threshold_f}°F. ` +
       `${summary.station_name} recorded ${summary.station_days} days — ` +
       `${summary.station_fired ? 'the trigger fired.' : 'the trigger never fired.'} ` +
-      `${summary.sites_crossed} of ${summary.sites_total} real sites crossed the line anyway.`;
+      `Against real job sites the station over-reports qualifying days at ` +
+      `${summary.sites_station_over} of ${summary.sites_total} and under-reports at ` +
+      `${summary.sites_station_under}.`;
 
-    if (summary.data_note) {
+    // The badge is styled as a warning, so it is for the placeholder case
+    // only — with real data the sources belong in the footer, not in a
+    // caution pill under the headline.
+    if (summary.placeholder) {
       const note = document.getElementById('data-note');
       note.textContent = summary.data_note;
       note.style.display = 'inline-block';
@@ -234,8 +244,12 @@
     const statDefs = [
       ['Station verdict', summary.station_fired ? 'Fired' : 'No payout', summary.station_fired ? 'good' : 'bad'],
       ['Station days ≥ ' + summary.threshold_f + '°F', summary.station_days, ''],
-      ['Sites that crossed', `${summary.sites_crossed} / ${summary.sites_total}`, summary.sites_crossed > 0 ? 'bad' : 'good'],
-      ['Avg. site offset', `+${summary.avg_offset_f}°F`, 'bad'],
+      ['Station over-reports at', `${summary.sites_station_over} / ${summary.sites_total} sites`, summary.sites_station_over > 0 ? 'bad' : ''],
+      // Deliberately shown next to the day-count gap: the mean difference is
+      // near zero while the day counts diverge sharply. That contrast is the
+      // finding — a trigger sitting on the steep part of the distribution
+      // turns a fraction of a degree into a large difference in payout days.
+      ['Avg. mean offset', signed(summary.avg_offset_f), ''],
     ];
     stats.innerHTML = statDefs.map(([label, value, cls]) => `
       <div class="stat">
@@ -250,9 +264,9 @@
         <td>${s.addr}<br><span style="color:var(--muted);font-size:12px">${s.type}</span></td>
         <td class="num">${s.station}</td>
         <td class="num">${s.site}</td>
-        <td class="num">${s.missed}</td>
-        <td class="num">${s.risk}%</td>
-        <td class="num">+${s.offset}°F</td>
+        <td class="num">${s.gap > 0 ? '+' : ''}${s.gap}</td>
+        <td class="num">${s.risk === null ? '—' : `${s.risk > 0 ? '+' : ''}${s.risk}%`}</td>
+        <td class="num">${signed(s.offset)}</td>
         <td class="num">${s.fix}°F</td>
         <td><span class="pill ${s.crossed ? 'crossed' : 'clear'}">${s.crossed ? 'Crossed' : 'Below'}</span></td>
       </tr>
@@ -262,11 +276,12 @@
     map.innerHTML = '<div class="station" title="' + summary.station_name + '"></div>' + sites.map(s => `
       <div class="dot ${s.crossed ? 'crossed' : 'clear'}"
            style="left:${s.x * 100}%; top:${s.y * 100}%"
-           title="${s.addr}: ${s.site} days, +${s.offset}°F offset"></div>
+           title="${s.addr}: ${s.site} days, ${signed(s.offset)} offset"></div>
     `).join('');
 
     document.getElementById('footer').textContent =
-      `Generated ${summary.generated_at} · ${summary.data_note ? 'placeholder data' : 'sources: ' + summary.data_note}`;
+      `Generated ${summary.generated_at} · ` +
+      (summary.placeholder ? 'placeholder data' : `sources: ${summary.data_note}`);
   }
 
   main().catch(err => {

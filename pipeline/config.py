@@ -16,19 +16,21 @@ STATION_ID = "USW00013904"
 STATION_NAME = "Austin-Bergstrom Intl"
 
 THRESHOLD_F = 100
-# Placeholder. Once fetch_noaa.py has pulled the real station series, set
-# this to a few days above the station's actual qualifying-day count so the
-# station lands just below the line and several sites cross it (Section 0).
-MIN_DAYS = 45
+# Tuned 2026-08-28 against the real station series (data/raw/noaa_station.json,
+# 122/122 days present): Austin-Bergstrom hit >=100F on exactly 11 days of
+# summer 2024. MIN_DAYS=14 leaves the station 3 days short of firing, while
+# any site running even +1F hotter clears it (+1F -> 23 qualifying days,
+# +2F -> 35). The station sits on a steep part of the distribution, which is
+# the whole demo: a couple of degrees of siting error swings the payout.
+MIN_DAYS = 14
 
-SOCRATA_DOMAIN = "data.austintexas.gov"
-# "Issued Construction Permits" — confirmed present on the portal 2026-08-28
-# (https://data.austintexas.gov/Building-and-Development/Issued-Construction-Permits/3syk-w9eu).
-# Field names in fetch_permits.py were NOT verified live (the sandbox network
-# used to build this got a 403 from Socrata's edge) — sanity-check the
-# printed column list on first real run and adjust the candidate lists there
-# if needed.
-PERMITS_DATASET_ID = "3syk-w9eu"
+# Austin's Socrata portal (dataset 3syk-w9eu) returns a hard 403 to every
+# non-browser client, so permits come from the city's own ArcGIS instead —
+# same records, richer fields, and it carries point geometry. Layer 0 is
+# "Building Permits"; see fetch_permits.py for the query.
+PERMITS_LAYER_URL = (
+    "https://maps.austintexas.gov/arcgis/rest/services/Shared/Permits/MapServer/0/query"
+)
 
 # lat_min, lat_max, lon_min, lon_max
 BBOX = {

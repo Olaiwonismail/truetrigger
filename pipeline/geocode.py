@@ -1,5 +1,9 @@
 """Geocode street addresses with the US Census Geocoder. Free, no key.
 
+Permits pulled from Austin's permits GIS already carry point geometry, so
+this step is now mostly a pass-through: only sites arriving without lat/lon
+are sent to the Census geocoder.
+
 Importable (geocode_address) and runnable standalone against a cached
 permits file:
     python geocode.py
@@ -42,12 +46,16 @@ def main():
 
     sites = []
     for p in permits:
+        if p.get("lat") is not None and p.get("lon") is not None:
+            sites.append(p)
+            print(f"[geocode] {p['addr']} -> {p['lat']:.5f}, {p['lon']:.5f} (from permit geometry)")
+            continue
         result = geocode_address(p["addr"])
         if result is None:
             print(f"[geocode] DROPPED (no match): {p['addr']}")
             continue
         sites.append({**p, **result})
-        print(f"[geocode] {p['addr']} -> {result['lat']:.5f}, {result['lon']:.5f}")
+        print(f"[geocode] {p['addr']} -> {result['lat']:.5f}, {result['lon']:.5f} (Census)")
         time.sleep(0.2)  # be polite to a free, unauthenticated endpoint
 
     out_path = os.path.join(config.RAW_DIR, "geocoded_sites.json")

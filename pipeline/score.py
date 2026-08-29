@@ -10,6 +10,7 @@ Formulas match PROJECT.md Section 5 exactly.
 """
 
 import datetime
+import math
 import os
 import sys
 
@@ -34,6 +35,12 @@ def load_site_series(slug):
     if not os.path.exists(path):
         return None
     rows = load_json(path)
+    # A fetch that failed every day still writes an empty series. Scoring that
+    # as zero qualifying days is indistinguishable from a real site that never
+    # got hot, which would quietly put fabricated rows in results.json — so an
+    # empty series counts as missing, not as data.
+    if not rows:
+        return None
     return {r["date"]: float(r["tmax_f"]) for r in rows}
 
 
@@ -52,19 +59,57 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
-def score_site(site, station_by_date, site_by_date, dates):
-    station_days = sum(1 for d in dates if station_by_date.get(d, -999) >= config.THRESHOLD_F)
-    site_days = sum(1 for d in dates if site_by_date.get(d, -999) >= config.THRESHOLD_F)
-    missed = max(0, site_days - station_days)
-    risk = round(missed / site_days * 100) if site_days else 0
+def corrected_trigger(station_values, site_days):
+    """Lowest integer trigger at which the station stops over-reporting vs the site.
 
-    diffs = [
-        site_by_date[d] - station_by_date[d]
-        for d in dates
-        if d in site_by_date and d in station_by_date
-    ]
+    Count-matching, not mean-shifting. Deriving the correction from the mean
+    offset (T - offset) badly understates it: the mean site-station difference
+    here is a few tenths of a degree, yet the qualifying-day counts differ by
+    most of their own size, because a threshold sitting on the steep part of
+    the distribution amplifies a near-zero mean into a large count gap. The
+    honest question is "at what threshold would the station report the number
+    of days the site actually saw", which is a quantile match, not a shift.
+
+    Integer degrees because that is how a policy trigger is written.
+    """
+    if not station_values:
+        return None
+    lo = int(math.floor(min(station_values))) - 1
+    hi = int(math.ceil(max(station_values))) + 1
+    for t in range(lo, hi + 1):
+        if sum(1 for v in station_values if v >= t) <= site_days:
+            return t
+    return hi
+
+
+def score_site(site, station_by_date, site_by_date, dates, station_values):
+    # Both counts must come from the same days. Scoring a site that is missing
+    # part of the season against a station scored over the whole of it makes
+    # the site look cooler purely because it was measured less, which biases
+    # `gap` negative — in the same direction as the finding, so it would
+    # manufacture support for the conclusion rather than test it.
+    common = [d for d in dates if d in site_by_date and d in station_by_date]
+    station_days = sum(1 for d in common if station_by_date[d] >= config.THRESHOLD_F)
+    site_days = sum(1 for d in common if site_by_date[d] >= config.THRESHOLD_F)
+
+    # Signed, because station-vs-site mismeasurement is inherently
+    # two-directional and max(0, ...) can only see one of them. Positive means
+    # the station under-reports and a contractor is denied a payout the site
+    # earned; negative means it over-reports and the risk carrier is pricing
+    # off a station hotter than the sites it insures.
+    gap = site_days - station_days
+    risk = round(gap / site_days * 100) if site_days else None
+    if gap > 0:
+        direction = "station_under"
+    elif gap < 0:
+        direction = "station_over"
+    else:
+        direction = "match"
+
+    diffs = [site_by_date[d] - station_by_date[d] for d in common]
     offset = round(sum(diffs) / len(diffs), 1) if diffs else 0.0
-    fix = round(config.THRESHOLD_F - offset)
+    # Match the trigger against the same days too, for the same reason.
+    fix = corrected_trigger([station_by_date[d] for d in common], site_days)
     crossed = site_days >= config.MIN_DAYS
 
     bbox = config.BBOX
@@ -76,11 +121,15 @@ def score_site(site, station_by_date, site_by_date, dates):
         "type": site.get("type", "Construction permit"),
         "station": station_days,
         "site": site_days,
-        "missed": missed,
+        "gap": gap,
+        "direction": direction,
         "risk": risk,
         "offset": offset,
         "fix": fix,
         "crossed": crossed,
+        # station/site/gap above are scored over `days_covered` days, not
+        # necessarily the whole season — check this before quoting a row.
+        "days_covered": len(common),
         "x": round(x, 3),
         "y": round(y, 3),
     }
@@ -91,24 +140,34 @@ def main():
     sites = load_json(os.path.join(config.RAW_DIR, "geocoded_sites.json"))
     dates = season_dates()
 
+    station_values = [station_by_date[d] for d in dates if d in station_by_date]
     station_days = sum(1 for d in dates if station_by_date.get(d, -999) >= config.THRESHOLD_F)
     station_fired = station_days >= config.MIN_DAYS
 
-    scored, missing = [], []
+    scored, missing, partial = [], [], []
     for site in sites:
         site_by_date = load_site_series(slugify(site["addr"]))
         if site_by_date is None:
             missing.append(site["addr"])
             continue
-        scored.append(score_site(site, station_by_date, site_by_date, dates))
+        row = score_site(site, station_by_date, site_by_date, dates, station_values)
+        if row["days_covered"] < len(dates):
+            partial.append(f"{site['addr']} ({row['days_covered']}/{len(dates)})")
+        scored.append(row)
 
     if missing:
-        print(f"[score] WARNING: no FortyGuard cache for {len(missing)} site(s), skipped: {missing}")
+        print(f"[score] WARNING: no FortyGuard data for {len(missing)} site(s), skipped: {missing}")
+    if partial:
+        # A short series understates the site's day count against a station
+        # scored over the full season, which biases `gap` negative.
+        print(f"[score] WARNING: incomplete season for {len(partial)} site(s): {partial}")
     if not scored:
         raise RuntimeError("No sites scored -- nothing to write. Run fetch_fortyguard.py first.")
 
     sites_crossed = sum(1 for s in scored if s["crossed"])
     avg_offset = round(sum(s["offset"] for s in scored) / len(scored), 1)
+    sites_station_over = sum(1 for s in scored if s["direction"] == "station_over")
+    sites_station_under = sum(1 for s in scored if s["direction"] == "station_under")
 
     results = {
         "summary": {
@@ -123,12 +182,20 @@ def main():
             "station_fired": station_fired,
             "sites_total": len(scored),
             "sites_crossed": sites_crossed,
+            "sites_station_over": sites_station_over,
+            "sites_station_under": sites_station_under,
+            "sites_missing_data": len(missing),
             "avg_offset_f": avg_offset,
             "payout_usd": config.PAYOUT_USD,
             "generated_at": datetime.date.today().isoformat(),
+            # The dashboard shows a caution badge when this is true. Anything
+            # this scorer writes came from a real pipeline run, so it is false;
+            # only the hand-written placeholder in web/results.json sets it.
+            "placeholder": False,
             "data_note": (
-                "FortyGuard street-level temperature, NOAA GHCN-Daily station "
-                "record, City of Austin issued construction permits."
+                "FortyGuard Heatmap API (street-level daily max, 60 m tiles), "
+                "NOAA GHCN-Daily station record, City of Austin issued "
+                "construction permits."
             ),
         },
         "sites": scored,
@@ -140,6 +207,10 @@ def main():
     print(
         f"[score] wrote {out_path}: {sites_crossed}/{len(scored)} sites crossed, "
         f"station_fired={station_fired} (station_days={station_days}, min_days={config.MIN_DAYS})"
+    )
+    print(
+        f"[score] direction: station over-reports at {sites_station_over} site(s), "
+        f"under-reports at {sites_station_under}"
     )
 
 
