@@ -89,7 +89,10 @@
     background: var(--warn-bg); color: var(--warn-ink);
     border-radius: 10px; padding: 10px 14px; font-size: 13.5px; max-width: 76ch;
   }
-  .flag svg { flex: none; margin-top: 2px; }
+  /* Sized here rather than on the element, so the icon has one source of
+     truth. It scales with the banner text because the caveat can run to
+     several lines, where a fixed-pixel glyph reads as undersized. */
+  .flag svg { flex: none; width: 1.3em; height: 1.3em; margin-top: 1px; }
 
   /* ---------- hero + kpis ---------- */
   .lead { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 18px; margin: 30px 0 20px; }
@@ -494,7 +497,7 @@ async function main() {
   if (warning) {
     const f = document.getElementById('flag');
     f.hidden = false;
-    f.innerHTML = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 15 14H1L8 1.5Zm0 4.2a.8.8 0 0 0-.8.85l.2 3.1a.6.6 0 0 0 1.2 0l.2-3.1A.8.8 0 0 0 8 5.7Zm0 5.3a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>
+    f.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 15 14H1L8 1.5Zm0 4.2a.8.8 0 0 0-.8.85l.2 3.1a.6.6 0 0 0 1.2 0l.2-3.1A.8.8 0 0 0 8 5.7Zm0 5.3a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>
       <div>${warning}</div>`;
   }
 
