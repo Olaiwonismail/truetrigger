@@ -5,6 +5,8 @@
     "season": "Summer 2024",
     "station_name": "Austin-Bergstrom Intl",
     "station_id": "USW00013904",
+    "station_x": 0.675,
+    "station_y": 0.802,
     "threshold_f": 100,
     "min_days": 14,
     "station_days": 11,
@@ -16,9 +18,11 @@
     "sites_missing_data": 0,
     "avg_offset_f": -0.6,
     "payout_usd": null,
-    "generated_at": "2026-08-29",
+    "generated_at": "2026-08-30",
     "placeholder": false,
-    "data_note": "FortyGuard Heatmap API (street-level daily max, 60 m tiles), NOAA GHCN-Daily station record, City of Austin issued construction permits."
+    "data_note": "FortyGuard Heatmap API (street-level daily max, 60 m tiles), NOAA GHCN-Daily station record, City of Austin issued construction permits.",
+    "scope_note": "All sites fall in lon -97.73 to -97.61, the eastern third of the study area; Austin's western hills are not represented, so the claim is scoped to north/central/east Austin rather than the metro as a whole. Sites were taken as the most recent active permits above the valuation floor, which is a convenience sample, not a stratified one.",
+    "sites_zero_days": 0
   },
   "sites": [
     {
@@ -33,6 +37,9 @@
       "fix": 102,
       "crossed": false,
       "days_covered": 122,
+      "zone": null,
+      "lat": 30.394303,
+      "lon": -97.719474,
       "x": 0.576,
       "y": 0.299
     },
@@ -48,6 +55,9 @@
       "fix": 103,
       "crossed": false,
       "days_covered": 122,
+      "zone": null,
+      "lat": 30.369483,
+      "lon": -97.611401,
       "x": 0.846,
       "y": 0.358
     },
@@ -63,6 +73,9 @@
       "fix": 102,
       "crossed": false,
       "days_covered": 122,
+      "zone": null,
+      "lat": 30.357443,
+      "lon": -97.68742,
       "x": 0.656,
       "y": 0.387
     },
@@ -78,6 +91,9 @@
       "fix": 102,
       "crossed": false,
       "days_covered": 122,
+      "zone": null,
+      "lat": 30.296157,
+      "lon": -97.694517,
       "x": 0.639,
       "y": 0.533
     },
@@ -93,6 +109,9 @@
       "fix": 101,
       "crossed": false,
       "days_covered": 122,
+      "zone": null,
+      "lat": 30.364854,
+      "lon": -97.710012,
       "x": 0.6,
       "y": 0.369
     },
@@ -108,6 +127,9 @@
       "fix": 104,
       "crossed": false,
       "days_covered": 122,
+      "zone": null,
+      "lat": 30.163928,
+      "lon": -97.728908,
       "x": 0.553,
       "y": 0.848
     }

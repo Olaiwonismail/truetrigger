@@ -1,50 +1,57 @@
-"""City configuration — edit only this block to switch cities.
+"""Active-city configuration.
 
-Mirrors PROJECT.md Section 0. Every other pipeline module imports from here;
-nothing else should hardcode a city-specific value.
+Loads exactly one module from `cities/` and re-exports its constants flat, so
+every other pipeline module keeps doing `import config` and reading
+`config.THRESHOLD_F` as before. To switch cities, set TT_CITY:
+
+    TT_CITY=la python pipeline/run.py
+    python pipeline/run.py                # defaults to austin
+
+Raw caches and processed output are namespaced per city — data/raw/<slug>/
+and data/processed/<slug>/results.json. That namespacing is the reason this
+indirection exists at all: the pipeline used to write both to a single shared
+path, so running a second city would have overwritten the first city's
+results.json and, worse, collided with its FortyGuard day-cache, which
+represents real spent credits and is not cheaply regenerable.
 """
 
-CITY = "Austin"
-STATE = "TX"
-SEASON_START = "2024-06-01"
-SEASON_END = "2024-09-30"
-SEASON_LABEL = "Summer 2024"
+import os
+import sys
 
-# Confirmed valid via NCEI station search 2026-08-28: "AUSTIN BERGSTROM
-# INTERNATIONAL AIRPORT, TX US", period of record covers the season window.
-STATION_ID = "USW00013904"
-STATION_NAME = "Austin-Bergstrom Intl"
+sys.path.insert(0, os.path.dirname(__file__))
+from cities import available, load_city
 
-THRESHOLD_F = 100
-# Tuned 2026-08-28 against the real station series (data/raw/noaa_station.json,
-# 122/122 days present): Austin-Bergstrom hit >=100F on exactly 11 days of
-# summer 2024. MIN_DAYS=14 leaves the station 3 days short of firing, while
-# any site running even +1F hotter clears it (+1F -> 23 qualifying days,
-# +2F -> 35). The station sits on a steep part of the distribution, which is
-# the whole demo: a couple of degrees of siting error swings the payout.
-MIN_DAYS = 14
+CITY_SLUG = os.environ.get("TT_CITY", "austin").strip().lower()
+_city = load_city(CITY_SLUG)
 
-# Austin's Socrata portal (dataset 3syk-w9eu) returns a hard 403 to every
-# non-browser client, so permits come from the city's own ArcGIS instead —
-# same records, richer fields, and it carries point geometry. Layer 0 is
-# "Building Permits"; see fetch_permits.py for the query.
-PERMITS_LAYER_URL = (
-    "https://maps.austintexas.gov/arcgis/rest/services/Shared/Permits/MapServer/0/query"
-)
+CITY = _city.CITY
+STATE = _city.STATE
+SEASON_START = _city.SEASON_START
+SEASON_END = _city.SEASON_END
+SEASON_LABEL = _city.SEASON_LABEL
 
-# lat_min, lat_max, lon_min, lon_max
-BBOX = {
-    "lat_min": 30.10,
-    "lat_max": 30.52,
-    "lon_min": -97.95,
-    "lon_max": -97.55,
-}
+STATION_ID = _city.STATION_ID
+STATION_NAME = _city.STATION_NAME
+STATION_LAT = _city.STATION_LAT
+STATION_LON = _city.STATION_LON
 
-RAW_DIR = "data/raw"
-PROCESSED_DIR = "data/processed"
+THRESHOLD_F = _city.THRESHOLD_F
+MIN_DAYS = _city.MIN_DAYS
 
-# Optional, illustrative only — the scorer has no formula for this (Section 5
-# only defines station/site/missed/risk/offset/fix/crossed). Set a real
-# figure if a broker/policy gives you one; otherwise leave None and let the
-# UI label it illustrative per Section 9.
-PAYOUT_USD = None
+PERMITS_SOURCE = _city.PERMITS_SOURCE
+PERMITS_LAYER_URL = _city.PERMITS_LAYER_URL
+
+BBOX = _city.BBOX
+SITE_COUNT = _city.SITE_COUNT
+DATA_NOTE = _city.DATA_NOTE
+SCOPE_NOTE = _city.SCOPE_NOTE
+PAYOUT_USD = _city.PAYOUT_USD
+
+# Optional, city-specific. Only the stratified permit sources read these.
+ZONES = getattr(_city, "ZONES", None)
+ZONE_RADIUS_MI = getattr(_city, "ZONE_RADIUS_MI", None)
+
+RAW_DIR = os.path.join("data", "raw", CITY_SLUG)
+PROCESSED_DIR = os.path.join("data", "processed", CITY_SLUG)
+
+CITIES = available()

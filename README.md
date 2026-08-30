@@ -3,8 +3,13 @@
 A parametric heat-delay insurance policy pays out when a season crosses a
 weather trigger measured at one official station — usually an airport, often
 miles from the actual job site. TrueTrigger measures that gap, site by site,
-for real construction permits in Austin, TX, and reports the threshold the
-station would need to match reality.
+for real construction permits, and reports the threshold the station would
+need to match reality.
+
+Two cities are built: **Austin, TX** (`python pipeline/run.py`) and
+**Los Angeles, CA** (`TT_CITY=la python pipeline/run.py`). Austin came back
+one-directional — the station over-reports at every site. LA was chosen to
+test the method where the error should run both ways.
 
 Full spec: see `PROJECT.md` (not committed — hackathon planning doc).
 
@@ -131,12 +136,13 @@ Run from the repo root — paths in `config.py` are relative to the working
 directory, so `cd pipeline` first would scatter output into `pipeline/data/`.
 
 ```bash
-python pipeline/run.py
+python pipeline/run.py              # Austin (default)
+TT_CITY=la python pipeline/run.py   # Los Angeles
 ```
 
 Runs permits → geocode → NOAA → FortyGuard → score, in order. A failed live
-call falls back to whatever's cached in `data/raw/` and logs it loudly rather
-than aborting silently (spec Section 8).
+call falls back to whatever's cached in `data/raw/<city>/` and logs it loudly
+rather than aborting silently (spec Section 8).
 
 Useful individually:
 
@@ -144,6 +150,23 @@ Useful individually:
 python pipeline/fetch_fortyguard.py probe   # one call, dumps the raw response shape
 python pipeline/score.py                    # re-score from cache, no live calls
 ```
+
+## Adding a city
+
+`TT_CITY` picks one module out of `pipeline/cities/`. Each module holds
+everything city-specific — station, season, threshold, BBOX, permit source —
+and `cities/__init__.py` checks at load time that it defines the full set,
+so a half-written city fails immediately instead of an hour into a fetch.
+
+Raw caches and results are namespaced per city (`data/raw/<slug>/`,
+`data/processed/<slug>/results.json`). That namespacing is the point of the
+indirection: both used to be single shared paths, so a second city would have
+overwritten the first one's `results.json` and collided with its FortyGuard
+day-cache, which is real spent credits and not cheaply regenerable.
+
+A new city needs a permit source. `fetch_permits.py` dispatches on
+`PERMITS_SOURCE`; adding a city whose portal is shaped differently means
+adding a `fetch_raw_*` / `select_sites_*` pair there and nothing else.
 
 ## Scoring changed (supersedes spec Section 5)
 
@@ -187,6 +210,113 @@ station that does not represent the sites. In the over-reporting direction
 the party carrying mispriced risk is the insurer or reinsurer, not the
 contractor.
 
+## Los Angeles
+
+### Why Downtown/USC and not LAX
+
+Both were candidates. LAX (`USW00023174`) would have given the cleaner
+one-directional story — a station cooled by the marine layer, Valley job
+sites 20 miles inland — but two things measured *before* any site data was
+pulled ruled it out:
+
+| | LAX | Downtown/USC |
+|---|---|---|
+| days ≥95 °F, summer 2024 | **1** | **6** |
+| same, series shifted +1 °F | 1 | 8 |
+| +2 °F | 1 | 11 |
+| +5 °F | 2 | 19 |
+| median TMAX | 74 °F | 84 °F |
+
+LAX's summer is one freak day (6 Sep, 102 °F) and then nothing above 92 °F.
+At a 95 °F trigger it sits on a dead-flat tail, so there is no steep shoulder
+to tune `MIN_DAYS` against and the Austin method does not transfer. USC's 6
+days sit on the steep part, exactly as Bergstrom's 11 did.
+
+The second reason is in the calibration below.
+
+### FortyGuard runs warm in LA — which is why the direction matters
+
+Coverage was confirmed before any bulk pull: a Valley point returned 90 tiles
+at 107.5 °F on 2024-09-06, a coastal point 129 tiles at 74.2 °F. Then
+FortyGuard was sampled **at each station's own coordinates** and compared
+against that station's TMAX:
+
+| date | FG @ LAX | LAX obs | diff | FG @ USC | USC obs | diff |
+|---|---|---|---|---|---|---|
+| 2024-09-06 | 101.5 | 102 | −0.5 | 106.2 | 112 | −5.8 |
+| 2024-09-05 | 92.1 | 87 | **+5.1** | 105.4 | 102 | +3.4 |
+| 2024-08-20 | 87.3 | 82 | **+5.3** | 100.0 | 97 | +3.0 |
+| 2024-07-06 | 83.8 | 80 | **+3.8** | 91.0 | 88 | +3.0 |
+
+Austin agreed within about 2 °F. LA runs **+3 to +5 °F warm on ordinary hot
+days** and cold on the one extreme day. That is the reason LAX was rejected
+on evidence rather than taste: a uniform warm bias of that size *by itself*
+manufactures a "station under-reports" result at every site, which is exactly
+what the LAX pairing would have produced. Bias and conclusion would have
+pointed the same way with no way to separate them.
+
+A two-directional result is self-controlling against this. No uniform offset
+produces opposite signs at coastal and Valley sites, and the `near_station`
+site (2.0 mi from USC) is a deliberate control — if the pipeline is sound its
+gap should be near zero. **Read that row first.** It is the check on
+everything else, and the +3 °F residual above says site offsets in the low
+single digits are within instrument error, not signal.
+
+### The permits source, again
+
+The spec's dataset (`pi9x-tg5x` on `data.lacity.org`) is unreachable: 403 on
+`/resource/`, `/api/views/`, `/api/v3/` and the landing page, plain and
+browser-UA. It is not LA-specific — `data.cityofnewyork.us` and
+`api.us.socrata.com` 403 identically, so this network cannot reach Socrata at
+all and no request shape gets around it.
+
+Unlike Austin there is no official citywide ArcGIS mirror. The only LADBS
+2020-present layer covers Council Districts 8/9 (South LA, useless for a
+coast-to-Valley study) and the citywide LA Hub layer stops at Feb 2020. What
+is used instead is LADBS permit records redistributed by Shovels via the Esri
+Living Atlas — same `Bldg-new` / `Bldg-addition` / `Grading` /
+`Bldg-alter/repair` vocabulary, 14,648 active permits inside the BBOX.
+
+**The cost of that substitution is real and worth stating up front:**
+`JOB_VALUE`, `FEES` and building area are **100% empty** on the LA-city rows,
+so Austin's ">$250k job" scale floor has no equivalent. Job scale is ranked
+from the free-text description instead (`LA_TRIVIAL_PHRASES` /
+`LA_SUBSTANTIAL_PHRASES` in `fetch_permits.py`). LA sites are real active
+construction, but smaller on average than Austin's.
+
+### Sites are stratified, not convenience-sampled
+
+Austin took "the most recent active permits, spread a bit", and that sample
+landed entirely in the eastern third of the metro — the README above has to
+scope the whole finding to north/central/east Austin. LA's premise *is* the
+coast-to-Valley gradient, so leaving the spread to chance risked four sites
+in one thermal regime and a study that could not answer its own question.
+
+LA draws one site per thermal zone. Zone centroids are fixed in
+`cities/la.py` on geography alone and were chosen before any temperature data
+was pulled, so this stratifies the sample without selecting on the outcome.
+
+| zone | site | lat, lon | mi from USC |
+|---|---|---|---|
+| `coastal` | 12441 W Verdi St | 33.989, −118.420 | 11.4 |
+| `mid_basin` | 1735 S Hayworth Ave | 34.045, −118.370 | 7.7 |
+| `near_station` | 1137 S Marietta St | 34.027, −118.214 | **2.0** |
+| `valley` | 9438 N Burnet Ave | 34.242, −118.463 | 18.5 |
+
+### The window is 46 days, not the full season
+
+`2024-08-01 .. 2024-09-15`. Credits only covered ~194 activities this cycle
+and a 4-site full season needs 488. The window is not cherry-picked to the
+result: it contains **all six** of the station's ≥95 °F days from the whole
+of summer 2024, verified against the full Jun 1 – Sep 30 series, so nothing
+that could trigger the policy is excluded. It drops cooler June/July days,
+which if anything works against the finding by removing days where every
+location agrees.
+
+`MIN_DAYS = 9`, derived the same way as Austin's: the station crossed 95 °F
+on 6 days, so 9 leaves it 3 short of firing. +1 °F → 8 days (still short),
++2 °F → 11 (fires).
+
 ## Tuning `MIN_DAYS`
 
 `config.MIN_DAYS = 14` is tuned against the real station series, not a
@@ -211,21 +341,26 @@ rather than keeping 14.
 
 ```
 data/
-  raw/          # every API response cached here (gitignored, regenerable)
+  raw/<city>/   # every API response cached here (gitignored, regenerable)
     fortyguard/<site-slug>/<date>.json    # one per site-day, makes runs resumable
-  processed/
+  processed/<city>/
     results.json    # pipeline output — single source of truth for the web page
 pipeline/
-  config.py          # city/season/threshold config — edit only this to switch cities
-  fetch_permits.py   # Austin permits GIS
+  cities/
+    __init__.py      # city loader; validates a city module has every required name
+    austin.py        # station, season, threshold, BBOX, permit source
+    la.py
+  config.py          # loads one city via TT_CITY and re-exports it flat
+  fetch_permits.py   # Austin permits GIS + LA permits, dispatched on PERMITS_SOURCE
   geocode.py         # Census fallback for sites lacking geometry
   fetch_fortyguard.py
   fetch_noaa.py
   score.py
   run.py             # runs the four fetchers + score
 web/
-  index.html         # dashboard, fetches results.json
-  results.json        # committed copy so the deployed demo works if every API is down
+  index.html         # dashboard; ?city=la switches, default Austin
+  results.json       # committed Austin copy so the demo works if every API is down
+  results.la.json    # committed LA copy
 ```
 
 `results.json` carries a `summary.placeholder` flag; the dashboard shows a

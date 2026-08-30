@@ -59,17 +59,29 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
+def bbox_position(lat, lon):
+    """Normalised (x, y) inside the city BBOX, for the dashboard's map panel."""
+    bbox = config.BBOX
+    x = clamp((lon - bbox["lon_min"]) / (bbox["lon_max"] - bbox["lon_min"]), 0.08, 0.92)
+    y = clamp((bbox["lat_max"] - lat) / (bbox["lat_max"] - bbox["lat_min"]), 0.08, 0.92)
+    return round(x, 3), round(y, 3)
+
+
 def corrected_trigger(station_values, site_days):
-    """Lowest integer trigger at which the station stops over-reporting vs the site.
+    """Lowest integer trigger at which the station's day-count matches the site's.
 
     Count-matching, not mean-shifting. Deriving the correction from the mean
-    offset (T - offset) badly understates it: the mean site-station difference
-    here is a few tenths of a degree, yet the qualifying-day counts differ by
-    most of their own size, because a threshold sitting on the steep part of
-    the distribution amplifies a near-zero mean into a large count gap. The
-    honest question is "at what threshold would the station report the number
-    of days the site actually saw", which is a quantile match, not a shift.
+    offset (T - offset) badly understates it when the two are close: in Austin
+    the mean site-station difference was a few tenths of a degree, yet the
+    qualifying-day counts differed by most of their own size, because a
+    threshold sitting on the steep part of the distribution amplifies a
+    near-zero mean into a large count gap. The honest question is "at what
+    threshold would the station report the number of days the site actually
+    saw", which is a quantile match, not a shift.
 
+    Direction-neutral by construction. Where the station over-reports this
+    returns a trigger above the current one (raise it until the station stops
+    firing more often than the site); where it under-reports, one below it.
     Integer degrees because that is how a policy trigger is written.
     """
     if not station_values:
@@ -112,9 +124,7 @@ def score_site(site, station_by_date, site_by_date, dates, station_values):
     fix = corrected_trigger([station_by_date[d] for d in common], site_days)
     crossed = site_days >= config.MIN_DAYS
 
-    bbox = config.BBOX
-    x = clamp((site["lon"] - bbox["lon_min"]) / (bbox["lon_max"] - bbox["lon_min"]), 0.08, 0.92)
-    y = clamp((bbox["lat_max"] - site["lat"]) / (bbox["lat_max"] - bbox["lat_min"]), 0.08, 0.92)
+    x, y = bbox_position(site["lat"], site["lon"])
 
     return {
         "addr": site["addr"],
@@ -130,8 +140,11 @@ def score_site(site, station_by_date, site_by_date, dates, station_values):
         # station/site/gap above are scored over `days_covered` days, not
         # necessarily the whole season — check this before quoting a row.
         "days_covered": len(common),
-        "x": round(x, 3),
-        "y": round(y, 3),
+        "zone": site.get("zone"),
+        "lat": site["lat"],
+        "lon": site["lon"],
+        "x": x,
+        "y": y,
     }
 
 
@@ -176,6 +189,12 @@ def main():
             "season": config.SEASON_LABEL,
             "station_name": config.STATION_NAME,
             "station_id": config.STATION_ID,
+            # Real position of the station inside the BBOX. The map panel used
+            # to pin the station at dead centre, which was already approximate
+            # for Austin and would be badly wrong for a city whose station sits
+            # off-centre in the study area.
+            "station_x": bbox_position(config.STATION_LAT, config.STATION_LON)[0],
+            "station_y": bbox_position(config.STATION_LAT, config.STATION_LON)[1],
             "threshold_f": config.THRESHOLD_F,
             "min_days": config.MIN_DAYS,
             "station_days": station_days,
@@ -192,11 +211,14 @@ def main():
             # this scorer writes came from a real pipeline run, so it is false;
             # only the hand-written placeholder in web/results.json sets it.
             "placeholder": False,
-            "data_note": (
-                "FortyGuard Heatmap API (street-level daily max, 60 m tiles), "
-                "NOAA GHCN-Daily station record, City of Austin issued "
-                "construction permits."
-            ),
+            "data_note": config.DATA_NOTE,
+            "scope_note": config.SCOPE_NOTE,
+            # Sites with zero qualifying days can't produce a station/site
+            # ratio. The dashboard has to report them separately rather than
+            # dropping them, since a site the station says is hot and the
+            # street says never crossed the trigger is the strongest row in
+            # the table, not one to omit for being awkward to divide by.
+            "sites_zero_days": sum(1 for s in scored if s["site"] == 0),
         },
         "sites": scored,
     }
