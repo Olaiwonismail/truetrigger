@@ -25,7 +25,10 @@ credits, not access.
 | Census geocoder | Implemented, now a fallback only (permits arrive with geometry) |
 | FortyGuard Temperature API | **Live**, but the hackathon credit grant is spent — 4 of 6 sites fetched |
 | `score.py` | Signed and coverage-matched — see "Scoring changed" below |
-| `web/index.html` | Working dashboard, fetches `results.json` |
+| `web/index.html` | Working dashboard, direction-agnostic, `?city=` switches |
+| NOAA station `USW00093134` (LA Downtown/USC) | **Live.** 46/46 days of the window, all with TMAX |
+| LA construction permits | **Live**, but not from Socrata and not the spec's dataset — see the LA section |
+| LA FortyGuard | **Live.** 4 sites × 46 days complete, 0 failures. Carries a measured calibration caveat |
 
 ### Result: 6 of 6 sites, full season
 
@@ -316,6 +319,84 @@ location agrees.
 `MIN_DAYS = 9`, derived the same way as Austin's: the station crossed 95 °F
 on 6 days, so 9 leaves it 3 short of firing. +1 °F → 8 days (still short),
 +2 °F → 11 (fires).
+
+### Result: 4 of 4 sites, and the error runs both ways
+
+| zone | site | mi from stn | Station | Site | Gap | Direction | Offset | `fix` |
+|---|---|---|---|---|---|---|---|---|
+| `coastal` | 12441 W Verdi St | 11.4 | 6 | 1 | −5 | station_over | −6.7 °F | 106 °F |
+| `mid_basin` | 1735 S Hayworth Ave | 7.7 | 6 | 6 | 0 | match | +0.0 °F | 95 °F |
+| `near_station` | 1137 S Marietta St | 2.0 | 6 | 17 | +11 | station_under | +5.1 °F | 91 °F |
+| `valley` | 9438 N Burnet Ave | 18.5 | 6 | 29 | +23 | station_under | +7.7 °F | 86 °F |
+
+This is what LA was chosen for and Austin could not provide: one station,
+sites on both sides of it, corrected triggers spanning **86 °F to 106 °F** —
+a 20-degree range of "the right trigger" depending only on which side of the
+city the job is. No single number prices all four.
+
+### But the control failed, and it changes how to read that table
+
+`near_station` was placed 2.0 mi from the station as a check: its gap should
+have been near zero. It came back **+5.1 °F and +11 days**. Chasing that
+down is the most important result of the LA run:
+
+* FortyGuard sampled at the **station's own coordinates** returns the same
+  value as the control site 2.0 mi away — +0.0, +0.0, +0.1 °F across the
+  three tested days. Not close: the same.
+* Austin shows the same signature. Its two closest sites (1.4 mi apart)
+  return **identical values on 34 of 122 days**; at 2.1 mi, 28 of 122.
+
+So FortyGuard's effective resolution is coarser than about 2 miles, well
+short of the 60 m tiles the API advertises and the "street-level" premise
+this project was built on. On the days tested the control site is not
+measuring its own microclimate — it is returning the station's location, so
+its offset is **FortyGuard-minus-NOAA disagreement rather than siting**.
+
+State the limit of that inference plainly: it rests on three days, and those
+three are not representative of the window. FortyGuard-minus-NOAA on them was
++3.0, +3.4 and −5.8 °F (mean +0.2 °F), against the control site's +5.1 °F
+mean across all 46. So the *direction* of the problem is established — some
+large fraction of every site's offset is cross-instrument — but its
+magnitude is not pinned down, and 5.1 °F is the best available estimate
+rather than a measured constant. That is what the 46-day baseline below is
+for.
+
+Subtracting that offset — using the control as the calibration reference,
+which is what it is for — gives:
+
+| zone | mi | raw offset | control-corrected |
+|---|---|---|---|
+| `near_station` | 2.0 | +5.1 °F | +0.0 °F (by construction) |
+| `mid_basin` | 7.7 | +0.0 °F | −5.1 °F |
+| `coastal` | 11.4 | −6.7 °F | −11.8 °F |
+| `valley` | 18.5 | +7.7 °F | +2.6 °F |
+
+The control lands at zero and the picture stays coherent and still
+two-directional: the coast runs far cooler than downtown, the Valley warmer.
+
+**What survives and what does not.** The coast-to-Valley gradient is real and
+large — Venice and Van Nuys differ by 14.4 °F on average and 26.5 °F at peak,
+and FortyGuard resolves separations of 5 miles and up perfectly well (no two
+LA sites returned an identical value on any of the 46 days). The relative
+ordering and the two-directional structure are sound. What is **not** sound
+is any absolute "the station under-reports by 11 days" claim, because roughly
+5 °F of every site's offset is cross-instrument disagreement rather than
+geography. `results.json` deliberately stores the raw measurement rather than
+a corrected one; the dashboard carries the caveat next to the figures.
+
+Austin is unaffected by this. Its site offsets span −1.45 to +0.03 °F, so
+there is no meaningful FortyGuard-minus-NOAA offset there to subtract, and
+its conclusion was about trigger frequency rather than temperature anyway.
+
+### The single most informative thing left to do
+
+Measure FortyGuard at `USW00093134`'s own coordinates for all 46 days of the
+window — one clean baseline series — and subtract it. That is 46 activities.
+Credits reset 2026-10-03; the current cycle has ~10 left, and spending them
+on a 13-day partial estimate would repeat the mistake this repo already
+documents once. The bias is not a constant to guess at: across the four
+tested days it ranged from **+3.4 °F to −5.8 °F**, flipping sign on the
+hottest day of the year, so a short sample would not pin it down.
 
 ## Tuning `MIN_DAYS`
 

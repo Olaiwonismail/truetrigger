@@ -20,7 +20,10 @@
     "payout_usd": null,
     "generated_at": "2026-08-30",
     "placeholder": false,
-    "data_note": "FortyGuard Heatmap API (street-level daily max, 60 m tiles), NOAA GHCN-Daily station record, active City of Los Angeles building permits (LADBS records via the Shovels / Esri Living Atlas LA County layer)."
+    "data_note": "FortyGuard Heatmap API (street-level daily max, 60 m tiles), NOAA GHCN-Daily station record, active City of Los Angeles building permits (LADBS records via the Shovels / Esri Living Atlas LA County layer).",
+    "scope_note": "Four sites, one per thermal zone, drawn from active City of Los Angeles building permits. Zone centroids were fixed on geography before any temperature data was pulled, so the sample is stratified rather than selected on the result. The permit source publishes no job valuation for LA-city rows, so unlike the Austin study there is no scale floor: sites are real active construction, but smaller on average than Austin's $250k-plus jobs. Four sites is a demonstration of the method across a known thermal gradient, not a survey of the city.",
+    "caveat": "Calibration caveat. The control site 2.0 mi from the station reads +5.1 F hotter than it, but FortyGuard returns the same value at the station's own coordinates as it does at that site, and two points 2 mi apart come back identical on a quarter of days in Austin too. Its effective resolution is coarser than ~2 mi, so that +5.1 F is a FortyGuard-minus-NOAA offset common to every site, not siting. The coast-to-Valley spread below is real and large; the absolute station-vs-site day counts are inflated by that offset and should not be read as a repricing figure until a full-window baseline at the station's coordinates is measured.",
+    "sites_zero_days": 0
   },
   "sites": [
     {

@@ -114,4 +114,20 @@ SCOPE_NOTE = (
     "known thermal gradient, not a survey of the city."
 )
 
+# Rendered as a caution banner on the dashboard. This is not boilerplate: the
+# control site failed, and anyone reading the station-vs-site day counts
+# without knowing that will overstate what the data shows.
+CAVEAT = (
+    "Calibration caveat. The control site 2.0 mi from the station reads "
+    "+5.1 F hotter than it, but FortyGuard returns the same value at the "
+    "station's own coordinates as it does at that site, and two points 2 mi "
+    "apart come back identical on a quarter of days in Austin too. Its "
+    "effective resolution is coarser than ~2 mi, so that +5.1 F is a "
+    "FortyGuard-minus-NOAA offset common to every site, not siting. The "
+    "coast-to-Valley spread below is real and large; the absolute "
+    "station-vs-site day counts are inflated by that offset and should not "
+    "be read as a repricing figure until a full-window baseline at the "
+    "station's coordinates is measured."
+)
+
 PAYOUT_USD = None

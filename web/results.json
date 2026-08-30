@@ -22,6 +22,7 @@
     "placeholder": false,
     "data_note": "FortyGuard Heatmap API (street-level daily max, 60 m tiles), NOAA GHCN-Daily station record, City of Austin issued construction permits.",
     "scope_note": "All sites fall in lon -97.73 to -97.61, the eastern third of the study area; Austin's western hills are not represented, so the claim is scoped to north/central/east Austin rather than the metro as a whole. Sites were taken as the most recent active permits above the valuation floor, which is a convenience sample, not a stratified one.",
+    "caveat": null,
     "sites_zero_days": 0
   },
   "sites": [

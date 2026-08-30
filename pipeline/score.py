@@ -213,6 +213,7 @@ def main():
             "placeholder": False,
             "data_note": config.DATA_NOTE,
             "scope_note": config.SCOPE_NOTE,
+            "caveat": config.CAVEAT,
             # Sites with zero qualifying days can't produce a station/site
             # ratio. The dashboard has to report them separately rather than
             # dropping them, since a site the station says is hot and the

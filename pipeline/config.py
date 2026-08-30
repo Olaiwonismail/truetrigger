@@ -48,6 +48,7 @@ SCOPE_NOTE = _city.SCOPE_NOTE
 PAYOUT_USD = _city.PAYOUT_USD
 
 # Optional, city-specific. Only the stratified permit sources read these.
+CAVEAT = getattr(_city, "CAVEAT", None)
 ZONES = getattr(_city, "ZONES", None)
 ZONE_RADIUS_MI = getattr(_city, "ZONE_RADIUS_MI", None)
 

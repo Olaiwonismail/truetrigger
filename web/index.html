@@ -484,11 +484,18 @@ async function main() {
     `<span><b>${summary.sites_total}</b> sites · <b>${sites.reduce((n, s) => n + s.days_covered, 0).toLocaleString()}</b> site-days</span>`
   ].join('');
 
-  if (summary.placeholder) {
+  // Two different warnings share this banner: fake data, and real data whose
+  // headline numbers need qualifying. A measured calibration problem is not
+  // a footnote — if it is not on screen next to the figure it qualifies,
+  // the figure gets quoted without it.
+  const warning =
+    summary.placeholder ? `<b>Placeholder data.</b> ${summary.data_note}` :
+    summary.caveat      ? summary.caveat.replace(/^([^.]+\.)/, '<b>$1</b>') : null;
+  if (warning) {
     const f = document.getElementById('flag');
     f.hidden = false;
     f.innerHTML = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 15 14H1L8 1.5Zm0 4.2a.8.8 0 0 0-.8.85l.2 3.1a.6.6 0 0 0 1.2 0l.2-3.1A.8.8 0 0 0 8 5.7Zm0 5.3a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>
-      <div><b>Placeholder data.</b> ${summary.data_note}</div>`;
+      <div>${warning}</div>`;
   }
 
   // One "over-reporting factor" only means something when the station errs
