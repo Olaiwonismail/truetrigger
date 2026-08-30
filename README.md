@@ -190,6 +190,16 @@ by 4–7 days. The estimator was blind, not merely imprecise. `fix` is now the
 lowest integer trigger at which the station stops over-reporting relative to
 the site — a quantile match rather than a shift — which returns 101–104 °F.
 
+**`risk` is normalised per direction.** It was `gap / site_days` regardless of
+sign, and that denominator is small exactly when the station over-reports — so
+LA's coastal site (1 qualifying day, gap −5) rendered as **−500%** and Austin's
+coolest as **−267%**. Percentages of nothing nameable. It now divides by the
+side that is the reference for that direction: `site_days` when the station
+under-reports (the share of days the site earned that the station missed),
+`station_days` when it over-reports (the share of days the station reported
+that the site never had). Both stay inside ±100% — Austin now reads −36…−73%,
+LA −83…+79%.
+
 **Counts are coverage-matched.** A site missing part of the season is scored
 only over days it actually has, with the station scored over those same days.
 Otherwise a partially-fetched site looks cooler purely because it was
@@ -398,6 +408,62 @@ documents once. The bias is not a constant to guess at: across the four
 tested days it ranged from **+3.4 °F to −5.8 °F**, flipping sign on the
 hottest day of the year, so a short sample would not pin it down.
 
+## Neither city can produce an over-payment, and that is a bug in the rule
+
+Across both cities the trigger has never fired. Austin reached 11 days against
+`MIN_DAYS = 14`; LA reached 6 against 9. That is not a coincidence of climate —
+both configs derived `MIN_DAYS` as *station days + 3*, which **guarantees the
+station cannot fire**. An insurer over-payment requires the station to fire
+while the site stays below the trigger, so that rule makes one of the two
+findings this project exists to measure structurally impossible.
+
+The result is that the only realisable case is a contractor under-payment, and
+across ten scored sites there is exactly one that survives scrutiny: LA's
+`valley` site at 29 days against a station that saw 6. Its robustness is
+checkable — it takes **8 °F** of uniform downward correction before it stops
+crossing, against a measured instrument bias of +3 to +5 °F.
+
+To get an over-payment, set `MIN_DAYS` *below* the station's own count.
+
+## Next city: Inland Empire / Orange County
+
+The strongest remaining candidate, screened on 2024 station data before
+committing anything:
+
+| station | mean | days ≥95 °F |
+|---|---|---|
+| Riverside Municipal (`USW00003171`) | 94.2 °F | **68** |
+| Ontario (`USW00003102`) | 92.3 °F | 49 |
+| Long Beach (`USW00023129`) | 82.4 °F | 7 |
+| Santa Ana John Wayne (`USW00093184`) | 79.3 °F | **4** |
+
+Over the best 60-day window (2024-06-22 .. 2024-08-20) Riverside crosses 95 °F
+on **52 days**. With `MIN_DAYS = 30` the station fires, while coastal Orange
+County sites recorded **zero** — an over-payment on sites that never once hit
+the trigger. It survives past **+12 °F** of instrument bias, roughly 3× what
+was measured in LA. Flip the reference to Santa Ana and the same fetch yields
+the under-payment direction.
+
+Draw coastal sites from Orange County, not Long Beach: Long Beach breaks at
+about +10 °F of bias, Santa Ana holds past +12 °F.
+
+### Permit access is solved, and not just for one city
+
+`Nationwide New Construction Permits` on the same ArcGIS host that serves LA:
+
+```
+https://services5.arcgis.com/ygiShlCiglrHaijs/arcgis/rest/services/Nationwide_New_Construction_Permits/FeatureServer/0
+```
+
+37,142 records across all 50 states, point geometry, with `STATUS`,
+`START_DATE`, `PROPERTY_TYPE`, `CATEGORY` and `CONTRACTOR_NAME` populated —
+207 records inside the Inland Empire zone, 120 in coastal Orange County. Since
+this network cannot reach Socrata at all, this replaces the per-city portal
+hunt that cost time in both Austin and LA.
+
+Same limitation as LA: `PROPERTY_ASSESS_MARKET_VALUE` is **0% populated**, so
+there is still no job-scale floor.
+
 ## Tuning `MIN_DAYS`
 
 `config.MIN_DAYS = 14` is tuned against the real station series, not a
@@ -460,6 +526,12 @@ caution badge only when it is true. Anything `score.py` writes sets it false.
 - [x] All 6 sites fetched, full 122-day season each
 - [x] Site population pinned so runs reproduce
 - [x] `web/results.json` published with real output
+- [x] LA city module added, `TT_CITY` city loader, per-city data namespacing
+- [x] LA: 4 of 4 sites fetched, 46/46 days each, scored to `data/processed/la/`
+- [x] FortyGuard calibrated against both LA stations' own coordinates
+- [x] Nationwide permit layer found — removes the per-city portal hunt
+- [ ] LA: 46-day FortyGuard baseline at `USW00093134` (46 activities, needs Oct 3 credits)
+- [ ] Re-derive `MIN_DAYS` below the station count so an over-payment is possible
 - [ ] Optional: add a western-hills site to close the sampling gap (122 activities)
 - [ ] Public GitHub repo, `fortyguard` added as collaborator
 - [ ] Deployed to Vercel/Render

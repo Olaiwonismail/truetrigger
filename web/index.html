@@ -464,7 +464,7 @@ async function main() {
   // one-directional and this copy used to hardcode that; a city with sites on
   // both sides of its station would have been described as unanimous.
   const dirPhrase =
-    over && under ? `crossed it more often at ${plural(under, 'site', 'sites')} and less often at ${over}` :
+    over && under ? `crossed it more often at ${plural(under, 'site', 'sites')} and less often at ${plural(over, 'site', 'sites')}` :
     over          ? `crossed it less often — every one of them` :
     under         ? `crossed it more often — every one of them` :
                     `matched it exactly`;

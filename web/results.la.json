@@ -33,7 +33,7 @@
       "site": 1,
       "gap": -5,
       "direction": "station_over",
-      "risk": -500,
+      "risk": -83,
       "offset": -6.7,
       "fix": 106,
       "crossed": false,

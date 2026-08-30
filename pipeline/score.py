@@ -110,7 +110,21 @@ def score_site(site, station_by_date, site_by_date, dates, station_values):
     # earned; negative means it over-reports and the risk carrier is pricing
     # off a station hotter than the sites it insures.
     gap = site_days - station_days
-    risk = round(gap / site_days * 100) if site_days else None
+    # Normalised against whichever side is the reference for that direction,
+    # which keeps the figure inside +/-100% and readable as a share.
+    #
+    # Dividing by site_days unconditionally (the original) blows up in the
+    # over-reporting direction, because that denominator is small exactly when
+    # the station over-reports: a coastal LA site with 1 qualifying day and a
+    # gap of -5 rendered as -500%, and Austin's coolest site as -267%. Those
+    # are not percentages of anything a reader can name.
+    #
+    #   station_under (gap > 0): share of the days the SITE earned that the
+    #                            station failed to report  -> gap / site_days
+    #   station_over  (gap < 0): share of the days the STATION reported that
+    #                            the site never had        -> gap / station_days
+    denom = site_days if gap > 0 else station_days
+    risk = round(gap / denom * 100) if denom else None
     if gap > 0:
         direction = "station_under"
     elif gap < 0:
